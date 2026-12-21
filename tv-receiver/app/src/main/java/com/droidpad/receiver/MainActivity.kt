@@ -100,7 +100,7 @@ class MainActivity : Activity() {
                                     failedPinAttempts++
                                     if(failedPinAttempts>=5) {
                                         pin=newPin()
-                                        runOnUiThread { pinView.text="PAIRING CODE\\n$pin";status.text="Too many attempts · code rotated" }
+                                        runOnUiThread { pinView.text="PAIRING CODE\n$pin";status.text="Too many attempts · code rotated" }
                                     }
                                 }
                             }
@@ -140,7 +140,7 @@ class MainActivity : Activity() {
                     } catch (_: java.net.SocketTimeoutException) {
                         if(System.currentTimeMillis()-pinCreatedAt>120000) {
                             pin=newPin()
-                            runOnUiThread { pinView.text="PAIRING CODE\\n$pin";status.text="New pairing code generated" }
+                            runOnUiThread { pinView.text="PAIRING CODE\n$pin";status.text="New pairing code generated" }
                         }
                         if(sessionKey!=null && System.currentTimeMillis()-lastInputAt>2500) {
                             sessionKey=null;activeSession="";lastSequence=0
