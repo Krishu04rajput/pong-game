@@ -17,7 +17,7 @@ class UdpControllerTransport {
 
   Future<void> connect(ReceiverDevice device, {required String pairingCode}) async {
     await disconnect();
-    if (!RegExp(r'^\d{6}).hasMatch(pairingCode)) {
+    if (!RegExp(r'^\d{6}$').hasMatch(pairingCode)) {
       throw const FormatException('Enter the six-digit code shown on your TV.');
     }
     final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4,0);
