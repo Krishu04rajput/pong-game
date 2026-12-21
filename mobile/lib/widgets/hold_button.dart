@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 
 class HoldButton extends StatefulWidget {
@@ -47,15 +49,15 @@ class _HoldButtonState extends State<HoldButton> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active
-              ? widget.accent.withOpacity(.28)
+              ? widget.accent.withValues(alpha: .28)
               : const Color(0xFF172330),
           borderRadius: BorderRadius.circular(widget.compact ? 12 : 30),
           border: Border.all(
-            color: widget.accent.withOpacity(active ? 1 : .55),
+            color: widget.accent.withValues(alpha: active ? 1 : .55),
             width: 1.4,
           ),
           boxShadow: active
-              ? [BoxShadow(color: widget.accent.withOpacity(.2), blurRadius: 14)]
+              ? [BoxShadow(color: widget.accent.withValues(alpha: .2), blurRadius: 14)]
               : const [],
         ),
         child: Text(
