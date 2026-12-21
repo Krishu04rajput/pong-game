@@ -95,7 +95,15 @@ class MainActivity : Activity() {
                                 if(key!=null && outer.optString("mac")==hex(hmac(key,body))) {
                                     val input=JSONObject(body)
                                     val seq=input.optLong("seq",-1)
-                                    if(input.optString("session")==activeSession && seq>lastSequence) {
+                                    val left=input.optJSONObject("left")
+                                    val right=input.optJSONObject("right")
+                                    val axes=listOf(
+                                        left?.optDouble("x",0.0) ?: 0.0,
+                                        left?.optDouble("y",0.0) ?: 0.0,
+                                        right?.optDouble("x",0.0) ?: 0.0,
+                                        right?.optDouble("y",0.0) ?: 0.0
+                                    )
+                                    if(input.optString("session")==activeSession && seq>lastSequence && axes.all { it in -1.0..1.0 }) {
                                         lastSequence=seq;lastInputAt=System.currentTimeMillis()
                                         val buttons=input.optJSONArray("buttons")
                                         val names=mutableListOf<String>()
