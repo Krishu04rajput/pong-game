@@ -36,7 +36,8 @@ class UdpControllerTransport {
         } catch (_) {}
       }
     });
-    final request = utf8.encode(jsonEncode({'type':'pair_request','code':pairingCode,'clientNonce':clientNonce}));
+    final clientProof = Hmac(sha256,utf8.encode(pairingCode)).convert(utf8.encode('client:$clientNonce')).toString();
+    final request = utf8.encode(jsonEncode({'type':'pair_request','clientNonce':clientNonce,'proof':clientProof}));
     socket.send(request,InternetAddress(device.host),device.port);
     try {
       final response = await completer.future.timeout(const Duration(seconds:4));
