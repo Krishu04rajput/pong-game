@@ -12,10 +12,10 @@ on:
       - 'mobile/**'
       - 'tv-receiver/**'
       - 'shared/**'
-      - '.github/workflows/droidpad-ci.yml'
+      - '.github/workflows/flutter-ci.yml'
 
 jobs:
-  flutter:
+  android-phone:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -35,6 +35,31 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: droidpad-android-debug
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+  ios-phone:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate iOS platform project
+        run: flutter create --platforms=ios --project-name=droidpad --org=com.droidpad .
+      - name: Configure local network permissions
+        run: python3 tool/configure_platform_permissions.py
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build ios --no-codesign
 
   tv-receiver:
     runs-on: ubuntu-latest
@@ -50,3 +75,8 @@ jobs:
       - name: Build Fire TV receiver
         working-directory: tv-receiver
         run: gradle --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: droidpad-tv-receiver-debug
+          path: tv-receiver/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
