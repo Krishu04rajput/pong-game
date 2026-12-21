@@ -151,7 +151,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
           const SizedBox(width: 12),
           const Icon(Icons.circle, size: 7, color: Color(0xFFFFC857)),
           const SizedBox(width: 6),
-          const Text('LOCAL INPUT DEMO',
+          const Text('WIRELESS CONTROLLER',
               style: TextStyle(color: Colors.white38, fontSize: 9, letterSpacing: 1.2)),
           const Spacer(),
           IconButton(
