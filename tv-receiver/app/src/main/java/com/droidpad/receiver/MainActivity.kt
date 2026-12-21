@@ -1,6 +1,7 @@
 package com.droidpad.receiver
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
@@ -98,6 +99,15 @@ class MainActivity : Activity() {
                                         val buttons=input.optJSONArray("buttons")
                                         val names=mutableListOf<String>()
                                         if(buttons!=null)for(i in 0 until buttons.length())names.add(buttons.optString(i))
+                                        val left=input.optJSONObject("left")
+                                        val right=input.optJSONObject("right")
+                                        sendBroadcast(Intent("com.droidpad.receiver.INPUT")
+                                            .putExtra("buttons",names.toTypedArray())
+                                            .putExtra("leftX",left?.optDouble("x",0.0) ?: 0.0)
+                                            .putExtra("leftY",left?.optDouble("y",0.0) ?: 0.0)
+                                            .putExtra("rightX",right?.optDouble("x",0.0) ?: 0.0)
+                                            .putExtra("rightY",right?.optDouble("y",0.0) ?: 0.0)
+                                            .putExtra("sequence",seq))
                                         runOnUiThread { inputView.text="Buttons: ${names.joinToString(" · ").ifEmpty { "none" }}\nPacket #$seq" }
                                     }
                                 }
@@ -106,6 +116,10 @@ class MainActivity : Activity() {
                     } catch (_: java.net.SocketTimeoutException) {
                         if(sessionKey!=null && System.currentTimeMillis()-lastInputAt>2500) {
                             sessionKey=null;activeSession="";lastSequence=0
+                            sendBroadcast(Intent("com.droidpad.receiver.INPUT")
+                                .putExtra("buttons", emptyArray<String>())
+                                .putExtra("leftX",0.0).putExtra("leftY",0.0)
+                                .putExtra("rightX",0.0).putExtra("rightY",0.0))
                             runOnUiThread { status.text="Controller disconnected · controls released";inputView.text="Waiting for controller input" }
                         }
                     } catch (_: Exception) {}
