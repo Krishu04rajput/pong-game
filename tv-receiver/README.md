@@ -6,7 +6,7 @@ Native TV-side companion. It advertises _droidpad._udp.local. using Android Netw
 Open this folder in Android Studio, or run Gradle 8.9 with JDK 17:
 - gradle :app:assembleDebug
 
-Application id: com.droidpad.receiver. minSdk 23. Fire TV is the first target.
+Application id: com.droidpad.receiver. minSdk 23. Fire TV is the first target. Java and Kotlin compile targets are both JDK 17.
 
 ## Pairing and input
 - TV displays a short-lived six-digit pairing code.
