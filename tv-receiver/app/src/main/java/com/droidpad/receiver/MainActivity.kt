@@ -85,7 +85,7 @@ class MainActivity : Activity() {
                                 val expectedClientProof=hex(hmac(pin.toByteArray(),"client:$clientNonce"))
                                 if(System.currentTimeMillis()-pinCreatedAt>120000) {
                                     pin=newPin()
-                                    runOnUiThread { pinView.text="PAIRING CODE\\n$pin";status.text="Pairing code expired · use the new code" }
+                                    runOnUiThread { pinView.text="PAIRING CODE\n$pin";status.text="Pairing code expired · use the new code" }
                                 } else if(outer.optString("proof")==expectedClientProof) {
                                     val serverNonce=UUID.randomUUID().toString().replace("-","")
                                     activeSession=UUID.randomUUID().toString()
