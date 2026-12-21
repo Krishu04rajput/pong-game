@@ -11,10 +11,11 @@ import android.net.nsd.NsdServiceInfo
 import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
-import java.net.InetAddress
 import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.Executors
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 class MainActivity : Activity() {
     private val port = 47777
@@ -24,107 +25,107 @@ class MainActivity : Activity() {
     private lateinit var nsd: NsdManager
     private var registration: NsdManager.RegistrationListener? = null
     private var socket: DatagramSocket? = null
-    private var running = false
-    private var pin = ""
-    private var activeSession = ""
-    private var lastSequence = 0L
+    @Volatile private var running = false
+    @Volatile private var pin = ""
+    @Volatile private var activeSession = ""
+    @Volatile private var sessionKey: ByteArray? = null
+    @Volatile private var lastSequence = 0L
+    @Volatile private var lastInputAt = 0L
     private val executor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.setBackgroundColor(Color.rgb(8, 13, 20))
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(40, 24, 40, 24)
+        val root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(40,24,40,24) }
+        fun label(value:String,size:Float,color:Int,bold:Boolean=false)=TextView(this).apply {
+            text=value;textSize=size;setTextColor(color);gravity=Gravity.CENTER
+            if(bold)setTypeface(null,android.graphics.Typeface.BOLD)
+            setPadding(0,10,0,10)
         }
-        fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
-            TextView(this).apply {
-                text = value; textSize = size; setTextColor(color)
-                gravity = Gravity.CENTER
-                if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
-                setPadding(0, 10, 0, 10)
-            }
-        root.addView(label("D R O I D P A D   R E C E I V E R", 22f, Color.rgb(85,230,217), true))
-        root.addView(label("Keep this screen open while connecting your phone.", 14f, Color.LTGRAY))
-        pinView = label("PAIRING CODE\n------", 34f, Color.WHITE, true)
-        root.addView(pinView)
-        status = label("Starting local receiver…", 16f, Color.rgb(85,230,217))
-        root.addView(status)
-        inputView = label("Waiting for controller input", 13f, Color.GRAY)
-        root.addView(inputView)
-        root.addView(label("This receiver accepts DroidPad protocol input for compatible games. It cannot inject controls into every third-party TV game.", 12f, Color.LTGRAY))
+        root.addView(label("D R O I D P A D   R E C E I V E R",22f,Color.rgb(85,230,217),true))
+        root.addView(label("Keep this screen open while connecting your phone.",14f,Color.LTGRAY))
+        pinView=label("PAIRING CODE\n------",34f,Color.WHITE,true);root.addView(pinView)
+        status=label("Starting local receiver…",16f,Color.rgb(85,230,217));root.addView(status)
+        inputView=label("Waiting for controller input",13f,Color.GRAY);root.addView(inputView)
+        root.addView(label("DroidPad-enabled games can consume this receiver input. Third-party game compatibility varies.",12f,Color.LTGRAY))
         setContentView(root)
-        nsd = getSystemService(NSD_SERVICE) as NsdManager
+        nsd=getSystemService(NSD_SERVICE) as NsdManager
         startReceiver()
     }
 
+    private fun newPin():String=(100000+SecureRandom().nextInt(900000)).toString()
+    private fun hmac(key:ByteArray,data:String):ByteArray {
+        val mac=Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(key,"HmacSHA256"))
+        return mac.doFinal(data.toByteArray(Charsets.UTF_8))
+    }
+    private fun hex(bytes:ByteArray)=bytes.joinToString(""){"%02x".format(it)}
     private fun startReceiver() {
-        pin = (100000 + SecureRandom().nextInt(900000)).toString()
-        pinView.text = "PAIRING CODE\n$pin"
-        running = true
+        pin=newPin();pinView.text="PAIRING CODE\n$pin";running=true
         executor.execute {
             try {
-                val server = DatagramSocket(port)
-                socket = server
-                runOnUiThread { status.text = "Discoverable on this Wi-Fi · UDP $port" }
+                val server=DatagramSocket(port);server.soTimeout=500;socket=server
+                runOnUiThread { status.text="Discoverable on this Wi-Fi · UDP $port" }
                 registerService()
-                val buffer = ByteArray(2048)
-                while (running) {
-                    val packet = DatagramPacket(buffer, buffer.size)
-                    server.receive(packet)
-                    val message = JSONObject(String(packet.data, 0, packet.length, Charsets.UTF_8))
-                    when (message.optString("type")) {
-                        "pair_request" -> {
-                            if (message.optString("code") == pin) {
-                                activeSession = UUID.randomUUID().toString()
-                                lastSequence = 0
-                                val reply = JSONObject().put("type", "pair_ok").put("session", activeSession)
-                                val bytes = reply.toString().toByteArray()
-                                server.send(DatagramPacket(bytes, bytes.size, packet.address, packet.port))
-                                runOnUiThread { status.text = "Phone paired · session active" }
+                val buffer=ByteArray(2048)
+                while(running) {
+                    try {
+                        val packet=DatagramPacket(buffer,buffer.size);server.receive(packet)
+                        val outer=JSONObject(String(packet.data,0,packet.length,Charsets.UTF_8))
+                        when(outer.optString("type")) {
+                            "pair_request" -> {
+                                if(outer.optString("code")==pin) {
+                                    val clientNonce=outer.optString("clientNonce")
+                                    val serverNonce=UUID.randomUUID().toString().replace("-","")
+                                    activeSession=UUID.randomUUID().toString()
+                                    val key=hmac(pin.toByteArray(),"$clientNonce|$serverNonce|$activeSession")
+                                    sessionKey=key;lastSequence=0;lastInputAt=System.currentTimeMillis()
+                                    val reply=JSONObject().put("type","pair_ok").put("session",activeSession)
+                                        .put("serverNonce",serverNonce).put("proof",hex(hmac(key,"server:$activeSession")))
+                                    val bytes=reply.toString().toByteArray()
+                                    server.send(DatagramPacket(bytes,bytes.size,packet.address,packet.port))
+                                    pin=newPin();runOnUiThread { pinView.text="PAIRING CODE\n$pin";status.text="Phone paired · authenticated session" }
+                                }
+                            }
+                            "input" -> {
+                                val body=outer.optString("body")
+                                val key=sessionKey
+                                if(key!=null && outer.optString("mac")==hex(hmac(key,body))) {
+                                    val input=JSONObject(body)
+                                    val seq=input.optLong("seq",-1)
+                                    if(input.optString("session")==activeSession && seq>lastSequence) {
+                                        lastSequence=seq;lastInputAt=System.currentTimeMillis()
+                                        val buttons=input.optJSONArray("buttons")
+                                        val names=mutableListOf<String>()
+                                        if(buttons!=null)for(i in 0 until buttons.length())names.add(buttons.optString(i))
+                                        runOnUiThread { inputView.text="Buttons: ${names.joinToString(" · ").ifEmpty { "none" }}\nPacket #$seq" }
+                                    }
+                                }
                             }
                         }
-                        "input" -> {
-                            val seq = message.optLong("seq", -1)
-                            if (message.optString("session") == activeSession && seq > lastSequence) {
-                                lastSequence = seq
-                                val buttons = message.optJSONArray("buttons")
-                                val names = mutableListOf<String>()
-                                if (buttons != null) for (i in 0 until buttons.length()) names.add(buttons.optString(i))
-                                runOnUiThread { inputView.text = "Buttons: ${names.joinToString(" · ").ifEmpty { "none" }}\nPacket #$seq" }
-                            }
+                    } catch (_: java.net.SocketTimeoutException) {
+                        if(sessionKey!=null && System.currentTimeMillis()-lastInputAt>2500) {
+                            sessionKey=null;activeSession="";lastSequence=0
+                            runOnUiThread { status.text="Controller disconnected · controls released";inputView.text="Waiting for controller input" }
                         }
-                    }
+                    } catch (_: Exception) {}
                 }
-            } catch (e: Exception) {
-                if (running) runOnUiThread { status.text = "Receiver error: ${e.message}" }
-            }
+            } catch(e:Exception) { if(running)runOnUiThread{status.text="Receiver error: ${e.message}"} }
         }
     }
-
     private fun registerService() {
-        val info = NsdServiceInfo().apply {
-            serviceName = "DroidPad TV"
-            serviceType = "_droidpad._udp."
-            port = this@MainActivity.port
+        val info=NsdServiceInfo().apply { serviceName="DroidPad TV";serviceType="_droidpad._udp.";port=this@MainActivity.port }
+        registration=object:NsdManager.RegistrationListener {
+            override fun onServiceRegistered(serviceInfo:NsdServiceInfo){}
+            override fun onRegistrationFailed(serviceInfo:NsdServiceInfo,errorCode:Int){runOnUiThread{status.text="Discovery registration failed ($errorCode)"}}
+            override fun onServiceUnregistered(serviceInfo:NsdServiceInfo){}
+            override fun onUnregistrationFailed(serviceInfo:NsdServiceInfo,errorCode:Int){}
         }
-        registration = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {}
-            override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                runOnUiThread { status.text = "Discovery registration failed ($errorCode)" }
-            }
-            override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {}
-            override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {}
-        }
-        try { nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration) } catch (_: Exception) {}
+        try{nsd.registerService(info,NsdManager.PROTOCOL_DNS_SD,registration)}catch(_:Exception){}
     }
-
     override fun onDestroy() {
-        running = false
-        try { registration?.let { nsd.unregisterService(it) } } catch (_: Exception) {}
-        socket?.close()
-        executor.shutdownNow()
-        super.onDestroy()
+        running=false;sessionKey=null
+        try{registration?.let{nsd.unregisterService(it)}}catch(_:Exception){}
+        socket?.close();executor.shutdownNow();super.onDestroy()
     }
 }
