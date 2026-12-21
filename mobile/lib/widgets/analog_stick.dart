@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import '../input/controller_state.dart';
 
@@ -75,16 +77,16 @@ class _StickPainter extends CustomPainter {
     final radius = size.shortestSide * .43;
     final base = Paint()..color = const Color(0xFF1A2B39);
     final ring = Paint()
-      ..color = const Color(0xFF55E6E0).withOpacity(.7)
+      ..color = const Color(0xFF55E6E0).withValues(alpha: .7)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     final glow = Paint()
-      ..color = const Color(0xFF55E6E0).withOpacity(.15)
+      ..color = const Color(0xFF55E6E0).withValues(alpha: .15)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
     canvas.drawCircle(center, radius, glow);
     canvas.drawCircle(center, radius, base);
     canvas.drawCircle(center, radius, ring);
-    canvas.drawCircle(center, radius * .65, ring..color = ring.color.withOpacity(.2));
+    canvas.drawCircle(center, radius * .65, ring..color = ring.color.withValues(alpha: .2));
     canvas.drawCircle(center + knob, radius * .42, glow);
     canvas.drawCircle(center + knob, radius * .39, base..color = const Color(0xFF294354));
     canvas.drawCircle(center + knob, radius * .39, ring..color = const Color(0xFF55E6E0));
