@@ -19,7 +19,7 @@ class WifiDiscoveryService {
           await for (final ip in _client.lookup<IPAddressResourceRecord>(ResourceRecordQuery.addressIPv4(srv.target)).timeout(const Duration(seconds: 2), onTimeout: (sink) => sink.close())) {
             final instance = ptr.domainName;
             final label = instance.split('.').first;
-            final name = label.replaceAll(r'\\032', ' ').replaceAll('_', ' ');
+            final name = label.replaceAll(r'\032', ' ').replaceAll('_', ' ');
             final device = ReceiverDevice(name: name.isEmpty ? 'DroidPad TV' : name,host: ip.address.address,port: srv.port,instance: instance);
             found[device.address] = device;
           }
