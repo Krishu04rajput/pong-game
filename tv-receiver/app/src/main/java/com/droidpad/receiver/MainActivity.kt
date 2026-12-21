@@ -28,6 +28,8 @@ class MainActivity : Activity() {
     private var socket: DatagramSocket? = null
     @Volatile private var running = false
     @Volatile private var pin = ""
+    @Volatile private var pinCreatedAt = 0L
+    @Volatile private var failedPinAttempts = 0
     @Volatile private var activeSession = ""
     @Volatile private var sessionKey: ByteArray? = null
     @Volatile private var lastSequence = 0L
@@ -54,7 +56,11 @@ class MainActivity : Activity() {
         startReceiver()
     }
 
-    private fun newPin():String=(100000+SecureRandom().nextInt(900000)).toString()
+    private fun newPin():String {
+        pinCreatedAt=System.currentTimeMillis()
+        failedPinAttempts=0
+        return (100000+SecureRandom().nextInt(900000)).toString()
+    }
     private fun hmac(key:ByteArray,data:String):ByteArray {
         val mac=Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(key,"HmacSHA256"))
@@ -77,7 +83,10 @@ class MainActivity : Activity() {
                             "pair_request" -> {
                                 val clientNonce=outer.optString("clientNonce")
                                 val expectedClientProof=hex(hmac(pin.toByteArray(),"client:$clientNonce"))
-                                if(outer.optString("proof")==expectedClientProof) {
+                                if(System.currentTimeMillis()-pinCreatedAt>120000) {
+                                    pin=newPin()
+                                    runOnUiThread { pinView.text="PAIRING CODE\\n$pin";status.text="Pairing code expired · use the new code" }
+                                } else if(outer.optString("proof")==expectedClientProof) {
                                     val serverNonce=UUID.randomUUID().toString().replace("-","")
                                     activeSession=UUID.randomUUID().toString()
                                     val key=hmac(pin.toByteArray(),"$clientNonce|$serverNonce|$activeSession")
@@ -87,6 +96,12 @@ class MainActivity : Activity() {
                                     val bytes=reply.toString().toByteArray()
                                     server.send(DatagramPacket(bytes,bytes.size,packet.address,packet.port))
                                     pin=newPin();runOnUiThread { pinView.text="PAIRING CODE\n$pin";status.text="Phone paired · authenticated session" }
+                                } else {
+                                    failedPinAttempts++
+                                    if(failedPinAttempts>=5) {
+                                        pin=newPin()
+                                        runOnUiThread { pinView.text="PAIRING CODE\\n$pin";status.text="Too many attempts · code rotated" }
+                                    }
                                 }
                             }
                             "input" -> {
@@ -123,6 +138,10 @@ class MainActivity : Activity() {
                             }
                         }
                     } catch (_: java.net.SocketTimeoutException) {
+                        if(System.currentTimeMillis()-pinCreatedAt>120000) {
+                            pin=newPin()
+                            runOnUiThread { pinView.text="PAIRING CODE\\n$pin";status.text="New pairing code generated" }
+                        }
                         if(sessionKey!=null && System.currentTimeMillis()-lastInputAt>2500) {
                             sessionKey=null;activeSession="";lastSequence=0
                             sendBroadcast(Intent("com.droidpad.receiver.INPUT")
