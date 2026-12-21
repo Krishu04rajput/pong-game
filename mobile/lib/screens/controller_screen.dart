@@ -17,6 +17,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
   final _input = ControllerState();
   final _discovery = WifiDiscoveryService();
   final _transport = UdpControllerTransport();
+  final _pairingCodeController = TextEditingController();
   List<ReceiverDevice> _devices = [];
   bool _scanning = false;
   String? _networkMessage;
@@ -28,6 +29,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
   void dispose() {
     _discovery.stop();
     _transport.disconnect();
+    _pairingCodeController.dispose();
     _input.dispose();
     super.dispose();
   }
@@ -53,12 +55,34 @@ class _ControllerScreenState extends State<ControllerScreen> {
     }
   }
 
-  Future<void> _selectDevice(ReceiverDevice device) async {
-    await _transport.connect(device);
-    if (!mounted) return;
+  void _selectDevice(ReceiverDevice device) {
     setState(() {
       _selectedDevice = device;
-      _networkMessage = 'Receiver discovered at ${device.address}. Pairing approval is required before gameplay can start.';
+      _networkMessage = 'Enter the six-digit pairing code shown on this TV.';
+    });
+  }
+
+  Future<void> _pairDevice() async {
+    final device = _selectedDevice;
+    if (device == null) return;
+    try {
+      await _transport.connect(device, pairingCode: _pairingCodeController.text.trim());
+      _transport.startHeartbeat(_input);
+      if (!mounted) return;
+      setState(() => _networkMessage = 'Secure local session established with ${device.name}. Touch controls to play.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _networkMessage = 'Pairing failed: $error');
+    }
+  }
+
+  Future<void> _disconnectDevice() async {
+    await _transport.disconnect();
+    _input.clear();
+    if (!mounted) return;
+    setState(() {
+      _selectedDevice = null;
+      _networkMessage = 'Disconnected. Find your TV to reconnect.';
     });
   }
 
@@ -188,7 +212,24 @@ class _ControllerScreenState extends State<ControllerScreen> {
                   )).toList(),
                 ),
               ),
-              if (_selectedDevice != null) Text('Selected: ${_selectedDevice!.name}', style: const TextStyle(color: Color(0xFF55E6E0), fontSize: 10)),
+              if (_selectedDevice != null) ...[
+                Text('Selected: ${_selectedDevice!.name}', style: const TextStyle(color: Color(0xFF55E6E0), fontSize: 10)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _pairingCodeController,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: const InputDecoration(
+                    counterText: '',
+                    hintText: '6-digit TV pairing code',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                Row(children: [
+                  Expanded(child: FilledButton(onPressed: _transport.isConnected ? _disconnectDevice : _pairDevice, child: Text(_transport.isConnected ? 'DISCONNECT' : 'PAIR & CONNECT'))),
+                ]),
+              ],
             ],
           ),
         ),
