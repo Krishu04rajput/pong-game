@@ -5,7 +5,7 @@ Receiver advertises DNS-SD service _droidpad._udp.local. with service name Droid
 
 ## Pairing
 1. TV displays a six-digit pairing code.
-2. Phone discovers the TV using mDNS and sends pair_request with code and a fresh 128-bit client nonce.
+2. Phone discovers the TV using mDNS and sends pair_request with a fresh client nonce and HMAC-SHA256(pairingCode, client:clientNonce); the six-digit code itself is never sent.
 3. TV generates a fresh server nonce and random session ID.
 4. Both sides derive a session key: HMAC-SHA256(key=pairingCode, message=clientNonce|serverNonce|sessionId).
 5. TV proves possession with HMAC-SHA256(sessionKey, server:sessionId). Phone verifies before sending input.
