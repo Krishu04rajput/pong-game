@@ -10,7 +10,7 @@ flutter run
 ```
 
 ## Local network permissions
-The permission script adds Android INTERNET, ACCESS_NETWORK_STATE and CHANGE_WIFI_MULTICAST_STATE permissions. On iOS it adds NSLocalNetworkUsageDescription and Bonjour service _droidpad._udp. to Runner/Info.plist. iOS multicast discovery may also require Apple's multicast networking entitlement for the selected distribution profile; test on a physical iPhone/iPad.
+The phone proves knowledge of the six-digit TV code with an HMAC challenge; the code itself is not sent over Wi-Fi. The permission script adds Android INTERNET, ACCESS_NETWORK_STATE and CHANGE_WIFI_MULTICAST_STATE permissions. On iOS it adds NSLocalNetworkUsageDescription and Bonjour service _droidpad._udp. to Runner/Info.plist. iOS multicast discovery may also require Apple's multicast networking entitlement for the selected distribution profile; test on a physical iPhone/iPad.
 
 ## Connect
 1. Install and open DroidPad Receiver on the TV.
