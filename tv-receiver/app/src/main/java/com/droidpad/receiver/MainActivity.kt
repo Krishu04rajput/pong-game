@@ -75,8 +75,9 @@ class MainActivity : Activity() {
                         val outer=JSONObject(String(packet.data,0,packet.length,Charsets.UTF_8))
                         when(outer.optString("type")) {
                             "pair_request" -> {
-                                if(outer.optString("code")==pin) {
-                                    val clientNonce=outer.optString("clientNonce")
+                                val clientNonce=outer.optString("clientNonce")
+                                val expectedClientProof=hex(hmac(pin.toByteArray(),"client:$clientNonce"))
+                                if(outer.optString("proof")==expectedClientProof) {
                                     val serverNonce=UUID.randomUUID().toString().replace("-","")
                                     activeSession=UUID.randomUUID().toString()
                                     val key=hmac(pin.toByteArray(),"$clientNonce|$serverNonce|$activeSession")
