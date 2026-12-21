@@ -28,6 +28,8 @@ jobs:
           cache: true
       - name: Generate Android and iOS platform projects
         run: flutter create --platforms=android,ios --project-name=droidpad --org=com.droidpad .
+      - name: Configure local network permissions
+        run: python3 tool/configure_platform_permissions.py
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
