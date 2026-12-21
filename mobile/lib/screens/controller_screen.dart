@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import '../network/receiver_device.dart';
 import '../network/wifi_discovery_service.dart';
@@ -175,7 +177,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
           decoration: BoxDecoration(
             color: const Color(0xFF14202C),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF55E6E0).withOpacity(.35)),
+            border: Border.all(color: const Color(0xFF55E6E0).withValues(alpha: .35)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
