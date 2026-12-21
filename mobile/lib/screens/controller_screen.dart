@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../network/receiver_device.dart';
+import '../network/wifi_discovery_service.dart';
+import '../network/udp_controller_transport.dart';
 import '../input/controller_state.dart';
 import '../widgets/analog_stick.dart';
 import '../widgets/hold_button.dart';
@@ -12,13 +15,51 @@ class ControllerScreen extends StatefulWidget {
 
 class _ControllerScreenState extends State<ControllerScreen> {
   final _input = ControllerState();
+  final _discovery = WifiDiscoveryService();
+  final _transport = UdpControllerTransport();
+  List<ReceiverDevice> _devices = [];
+  bool _scanning = false;
+  String? _networkMessage;
+  ReceiverDevice? _selectedDevice;
   bool _connectionOpen = false;
   bool _layoutEdit = false;
 
   @override
   void dispose() {
+    _discovery.stop();
+    _transport.disconnect();
     _input.dispose();
     super.dispose();
+  }
+
+  void _sendInput() => _transport.send(_input.snapshot());
+
+  Future<void> _findDevices() async {
+    setState(() { _scanning = true; _networkMessage = 'Searching this Wi-Fi network…'; _devices = []; });
+    try {
+      final devices = await _discovery.discover();
+      if (!mounted) return;
+      setState(() {
+        _devices = devices;
+        _networkMessage = devices.isEmpty
+            ? 'No DroidPad receiver found. Check that the TV receiver is open and both devices use the same Wi-Fi.'
+            : 'Found ${devices.length} receiver(s). Select one to continue.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _networkMessage = 'Discovery failed: $error');
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
+
+  Future<void> _selectDevice(ReceiverDevice device) async {
+    await _transport.connect(device);
+    if (!mounted) return;
+    setState(() {
+      _selectedDevice = device;
+      _networkMessage = 'Receiver discovered at ${device.address}. Pairing approval is required before gameplay can start.';
+    });
   }
 
   Widget _button(String label, {bool compact = false, Color? color}) =>
@@ -26,7 +67,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
         label: label,
         compact: compact,
         accent: color ?? const Color(0xFF55E6E0),
-        onChanged: (down) => _input.setPressed(label, down),
+        onChanged: (down) { _input.setPressed(label, down); _sendInput(); },
       );
 
   Widget _dpad() => SizedBox(
@@ -70,8 +111,8 @@ class _ControllerScreenState extends State<ControllerScreen> {
         height: 142,
         child: AnalogStick(
           side: side,
-          onChanged: (value) => _input.updateStick(side, value),
-          onReleased: () => _input.releaseStick(side),
+          onChanged: (value) { _input.updateStick(side, value); _sendInput(); },
+          onReleased: () { _input.releaseStick(side); _sendInput(); },
         ),
       );
 
@@ -104,27 +145,50 @@ class _ControllerScreenState extends State<ControllerScreen> {
         top: 58,
         right: 12,
         child: Container(
-          width: 240,
+          width: 300,
+          constraints: const BoxConstraints(maxHeight: 360),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: const Color(0xFF14202C),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFF55E6E0).withOpacity(.35)),
           ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text('CONNECTION',
-                  style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.4)),
-              SizedBox(height: 12),
               Row(children: [
-                Icon(Icons.circle, color: Color(0xFFFFC857), size: 9),
-                SizedBox(width: 8),
-                Text('Not connected', style: TextStyle(color: Colors.white70)),
+                const Expanded(child: Text('FIND YOUR TV', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.4))),
+                IconButton(onPressed: _scanning ? null : _findDevices, icon: Icon(_scanning ? Icons.sync : Icons.refresh, color: const Color(0xFF55E6E0))),
               ]),
-              SizedBox(height: 8),
-              Text('Receiver discovery is planned for Milestone 02.',
-                  style: TextStyle(color: Colors.white38, fontSize: 11)),
+              const Text('Phone and TV must be on the same Wi-Fi network.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _scanning ? null : _findDevices,
+                  icon: Icon(_scanning ? Icons.sync : Icons.wifi_find),
+                  label: Text(_scanning ? 'SCANNING…' : 'SCAN LOCAL NETWORK'),
+                ),
+              ),
+              if (_networkMessage != null) Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Text(_networkMessage!, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: _devices.map((device) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.tv, color: Color(0xFF55E6E0)),
+                    title: Text(device.name, style: const TextStyle(fontSize: 12)),
+                    subtitle: Text(device.address, style: const TextStyle(fontSize: 10, color: Colors.white38)),
+                    trailing: TextButton(onPressed: () => _selectDevice(device), child: const Text('SELECT')),
+                  )).toList(),
+                ),
+              ),
+              if (_selectedDevice != null) Text('Selected: ${_selectedDevice!.name}', style: const TextStyle(color: Color(0xFF55E6E0), fontSize: 10)),
             ],
           ),
         ),
